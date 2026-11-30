@@ -1,30 +1,33 @@
-# MindTrigger Assist v16.2
+# MindTrigger Assist v16.3
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
 
-Use a ColorOS long press to open Circle to Search or Android Assistant.
-Primarily designed for OPPO Find X7 / ColorOS 16 China.
+Use ColorOS long-press gestures or "Xiaobu Xiaobu" voice wake to open Circle to Search or Gemini / Google Assistant.
+Designed for OPPO / OnePlus devices running ColorOS 16 & ColorOS 17 China.
 
 ## Requirements
 
-- MindTrigger Assist v16.2;
+- MindTrigger Assist v16.3;
 - Shizuku installed and running;
 - Google or Gemini installed for Assistant;
 - Wireless debugging or a computer to start Shizuku.
 
 Root is not required. Shizuku is needed only during setup; MindTrigger runs independently afterwards.
 
-## Setup
+## Setup (3 Steps)
 
-1. Start **Shizuku** through Wireless debugging or a computer.
-2. Open **MindTrigger Assist**, accept the terms and select **Run setup with Shizuku** on the first page.
-3. Allow the Shizuku request. Wait for the results table to show `SUCCESS`.
-4. Complete the ColorOS steps shown in the wizard:
+1. Turn on **Disable permission monitoring** in Developer options (required on ColorOS before running setup).
+2. Start **Shizuku** through Wireless debugging or a computer.
+3. Open **MindTrigger Assist**, accept the terms, choose whether to set up **Voice Wake ("Xiaobu Xiaobu")**, and select **Run setup with Shizuku** (automatically grants `READ_LOGS`, Display over other apps, Notifications, default Assistant, and battery/background exemptions).
+4. Complete the required ColorOS settings on the next page:
    - enable **Touch and hold gesture guide bar to wake Breeno**;
    - lock MindTrigger Assist in **Recent tasks**;
    - enable **Auto launch** for Google/Gemini.
-5. Select **Run MindTrigger Assist** and allow Android's device-log access request.
-6. Test Home/gesture long press for Circle to Search and Power long press for Assistant.
+5. Select **Run MindTrigger Assist** (removes Breeno for user 0 so triggers pass through) and allow Android's device-log access request.
+6. Test:
+   - Home/gesture long press → Circle to Search;
+   - Power long press → Gemini / Google Assistant (0ms delay);
+   - "Xiaobu Xiaobu" voice wake → Gemini / Google Assistant (0ms delay, ColorOS 15/16/17).
 
 MindTrigger's notification should remain visible while the runtime is running.
 
@@ -40,39 +43,35 @@ The app cannot reliably read these OEM settings. Enable them manually and confir
 
 | Setting | Purpose |
 | --- | --- |
+| Disable permission monitoring | Required before Shizuku/ADB setup and runtime on ColorOS. The warning hides automatically once disabled. |
 | Breeno gesture | Supplies the long-press signal used by MindTrigger. |
 | Lock in Recent tasks | Reduces the risk of being stopped by **Clear all**. |
 | Google/Gemini Auto launch | Helps Assistant start after being stopped in the background. |
-| Display over other apps | Supports the watcher's recovery path on ColorOS. |
-
-On ColorOS 16.0.7, read the red warning at the bottom of **Setup**.
-If you have already disabled permission monitoring / System Optimization as described there, you can ignore it.
 
 ## If Home / Power stops responding
 
 1. Open MindTrigger Assist once.
 2. Allow Android's device-log prompt if it appears.
 3. Check the *log session* status in **Setup**, not just `READ_LOGS`.
-4. If you enabled **Quick Settings log recovery** in Beta, you can also tap that tile to request recovery.
+4. Tap the **Quick Settings log recovery** tile (enabled by default; add it from the phone's Quick Settings editor) to request recovery.
 
 Having `READ_LOGS` permission does not prove that the log session is alive.
 A foreground notification alone does not prove that the reader is working either.
 
 ## Before running setup
 
-The first Shizuku setup can uninstall `com.heytap.speechassist` and
-`com.coloros.colordirectservice` for user 0 to make the triggers available.
-This does not delete their original APKs from the system partition, but it does change your device.
-Read the command results and proceed only if you agree.
+The first Shizuku setup uninstalls `com.coloros.colordirectservice` and (at the final gate)
+`com.heytap.speechassist` for user 0 so MindTrigger can intercept triggers cleanly.
+This does not delete their original APKs from the system partition, and Breeno can be restored temporarily at any time to re-configure voice wake.
 
 MindTrigger does not use Device Admin, an Accessibility service, child-process logcat,
 runtime Shizuku, or a permanent WakeLock.
 
 ## Beta
 
-The **Beta** tab offers animations, voice wake, separate CTS/Assistant sounds capped at
-3 seconds, CTS ↔ Google Assistant action swapping, and the log recovery tile.
-These are optional; basic setup does not require them.
+The **Beta** tab provides **Voice Wake** (enabled by default, with a one-tap re-setup flow),
+the **Quick Settings log recovery tile** (enabled by default), separate CTS/Assistant activation
+sounds capped at 3 seconds, and **CTS ↔ Google Assistant** action swapping.
 
 ## Build from source
 

@@ -1,5 +1,12 @@
 # MindTrigger Assist changelog
 
+## v16.3.0 — 2026-11-30
+
+- **ColorOS 17 Voice Wake fix**: Added detection for the rewritten Kotlin `OVoiceManagerService` (`StartSpeechAssist.kt`) log markers (`caller_package=com.oplus.ovoicemanager.wakeup`, `started session_ID=`, `wakeupCostTime=`) while retaining backward compatibility with ColorOS 15/16.
+- **Zero-delay Gemini Assistant activation**: Removed the fixed 240ms settle sleep in `ActivationRunner`, enabled direct activation on Power key long-press in `HomeHoldService`, and routed Voice Wake / Assistant activations at 0ms delay (~440ms faster).
+- **Google Material 3 Tonal Spot UI**: Rebuilt all 10 light accent overlays with Material 3 Tonal Spot roles, switched to borderless 24dp filled cards on a tonal surface canvas, fixed Android 15/16/17 edge-to-edge system bar insets, and simplified Vietnamese UI copy.
+- **Streamlined 3-step Setup**: Consolidated onboarding from 6 pages to 3 steps, added automatic `SYSTEM_ALERT_WINDOW` and `POST_NOTIFICATIONS` grants in `SetupCommands`, enforced disabling ColorOS permission monitoring before setup/run while auto-hiding the warning once disabled, enabled Voice Wake and Quick Settings log recovery tile by default, removed the slow-motion toggle, and added a full voice-wake re-setup flow.
+
 ## v16.2.0 — 2026-09-07
 
 - Promoted the current V16.1 SessionKeeper codebase to the signed V16.2 release.

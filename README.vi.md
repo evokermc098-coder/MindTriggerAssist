@@ -1,87 +1,53 @@
-# MindTrigger Assist v16.2
+# MindTrigger Assist v16.3
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
 
-Biến thao tác nhấn giữ của ColorOS thành Circle to Search hoặc gọi Trợ lý
-Android. Bản này dành chủ yếu cho OPPO Find X7 / ColorOS 16 China.
+Biến thao tác nhấn giữ hoặc câu lệnh **"Xiaobu Xiaobu"** trên ColorOS thành Circle to Search hoặc gọi trợ lý Gemini / Google Assistant. Hỗ trợ ColorOS 16 & ColorOS 17 China.
 
 ## Cần chuẩn bị
 
-- MindTrigger Assist v16.2;
+- MindTrigger Assist v16.3;
 - ứng dụng Shizuku đã cài và đang chạy;
-- Google hoặc Gemini đã cài nếu muốn gọi Assistant;
-- máy đã bật Wireless debugging hoặc kết nối PC để khởi động Shizuku.
+- Google hoặc Gemini đã cài để gọi Assistant;
+- đã bật **Tắt giám sát quyền** trong Tùy chọn nhà phát triển.
 
-Không cần root. Shizuku chỉ cần ở lúc setup; sau đó MindTrigger chạy độc lập.
+Không cần root. Shizuku chỉ cần ở lúc thiết lập; sau đó MindTrigger chạy độc lập.
 
-## Cài đặt
+## Cài đặt (3 bước gọn)
 
-1. Mở **Shizuku** và khởi động nó bằng Wireless debugging hoặc PC.
-2. Mở **MindTrigger Assist**. Đồng ý điều khoản rồi bấm **Run setup with
-   Shizuku** ở trang đầu.
-3. Khi Shizuku hỏi quyền, bấm **Allow**. Chờ bảng kết quả hiện `SUCCESS`.
-4. Làm các mục ColorOS mà wizard hiển thị:
-   - bật **Touch and hold gesture guide bar to wake Breeno**;
-   - khóa MindTrigger Assist trong **Recent tasks**;
-   - bật **Auto launch** cho Google/Gemini.
-5. Bấm **Run MindTrigger Assist**. Khi Android hiện hộp thoại quyền đọc log,
-   hãy bấm **Allow**.
-6. Test:
-   - nhấn giữ Home/cử chỉ → Circle to Search;
-   - nhấn giữ Power → Assistant.
-
-Xong. Notification của MindTrigger phải còn hiển thị khi runtime đang chạy.
+1. Bật **Tắt giám sát quyền** trong Tùy chọn nhà phát triển và khởi động **Shizuku**.
+2. Mở **MindTrigger Assist**, đồng ý điều khoản, chọn có thiết lập **Đánh thức bằng giọng nói** hay không rồi bấm **Cấp quyền bằng Shizuku** (tự động cấp `READ_LOGS`, Hiển thị trên ứng dụng khác, Thông báo, trợ lý mặc định và tối ưu chạy nền).
+3. Hoàn tất 3 mục ColorOS bắt buộc trên trang tiếp theo:
+   - bật **Nhấn giữ thanh hướng dẫn cử chỉ để đánh thức Breeno**;
+   - khóa MindTrigger Assist trong **Gần đây (Recent tasks)**;
+   - bật **Tự động khởi chạy** cho Google/Gemini.
+4. Bấm **Gỡ Breeno và bắt đầu**, rồi chọn **Cho phép** khi Android hỏi quyền đọc nhật ký.
+5. Kiểm tra:
+   - nhấn giữ thanh điều hướng → Circle to Search;
+   - nhấn giữ nút nguồn → Gemini / Google Assistant (0ms);
+   - nói **"Xiaobu Xiaobu"** → Gemini / Google Assistant (0ms, hỗ trợ ColorOS 15/16/17).
 
 ## Nếu bạn không dùng Shizuku
 
-Trong bước 1, bấm **Copy ADB one-shot**. Kết nối điện thoại với máy tính, chạy
-lệnh mà app vừa copy, rồi quay lại MindTrigger Assist và tiếp tục các bước
-ColorOS. Không cần giữ ADB hoặc Shizuku chạy sau khi setup xong.
+Trong bước 1, bấm **Sao chép lệnh ADB**, kết nối máy tính chạy 1 lần rồi quay lại MindTrigger hoàn tất bước ColorOS.
 
 ## Những mục ColorOS bắt buộc
 
-ColorOS không cho app đọc đáng tin cậy các lựa chọn OEM này, nên bạn phải tự
-bật rồi xác nhận trong wizard:
-
 | Mục | Vì sao cần |
 | --- | --- |
-| Gesture Breeno | Đây là tín hiệu nhấn giữ mà MindTrigger dùng. |
-| Lock trong Recent tasks | Giảm nguy cơ bị đóng khi bấm **Clear all**. |
-| Auto launch Google/Gemini | Assistant đỡ bị chết nền sau một thời gian. |
-| Hiển thị trên ứng dụng khác | Giúp watcher giữ được recovery path của ColorOS. |
+| Tắt giám sát quyền | Bắt buộc trước khi setup/chạy trên ColorOS. Cảnh báo sẽ tự ẩn ngay khi đã tắt. |
+| Nhấn giữ đánh thức Breeno | Tạo tín hiệu nhấn giữ để MindTrigger nhận thao tác. |
+| Khóa trong Gần đây | Tránh bị ColorOS đóng khi bấm **Xóa tất cả**. |
+| Tự động khởi chạy Google/Gemini | Giúp Gemini/Google mở nhanh sau khi bị dọn nền. |
 
-Ở ColorOS 16.0.7, đọc cảnh báo đỏ ở cuối tab **Thiết lập**. Nếu bạn đã tự tắt
-giám sát quyền / System Optimization theo hướng dẫn của mình thì có thể bỏ qua
-cảnh báo đó.
+## Khi đang chạy mà không phản hồi
 
-## Khi đang chạy mà không còn nhận Home / Power
-
-1. Mở MindTrigger Assist một lần.
-2. Nếu Android hiện hộp thoại quyền đọc log, bấm **Allow**.
-3. Vào tab **Thiết lập** và kiểm tra trạng thái *phiên đọc log*, không chỉ nhìn
-   dòng `READ_LOGS`.
-4. Nếu đã bật tile **Quick Settings log recovery** trong tab Beta, bạn cũng có
-   thể bấm tile đó từ bảng Cài đặt nhanh để yêu cầu phục hồi phiên log.
-
-`READ_LOGS` được cấp vẫn chưa chắc phiên đọc log còn sống. Notification foreground
-cũng chưa đủ để chứng minh reader còn hoạt động; trạng thái phiên log mới là thứ
-quan trọng.
-
-## Lưu ý quan trọng trước khi bấm setup
-
-Lần setup Shizuku đầu tiên có thể gỡ `com.heytap.speechassist` và
-`com.coloros.colordirectservice` khỏi user 0 để nhường đường cho trigger. APK hệ
-thống gốc không bị xóa khỏi phân vùng system, nhưng đây vẫn là thay đổi thiết bị
-thật. Đọc bảng lệnh/kết quả trong app và chỉ tiếp tục khi bạn đồng ý.
-
-MindTrigger không có Device Admin, Accessibility service, child-process logcat,
-runtime Shizuku, hoặc permanent WakeLock.
+1. Mở MindTrigger Assist một lần hoặc bấm ô **Nút kết nối nhanh** trên thanh Cài đặt nhanh (đã bật sẵn mặc định).
+2. Chọn **Cho phép** nếu Android hiện hộp thoại quyền đọc nhật ký.
 
 ## Beta
 
-Tab **Beta** có animation, voice wake, âm báo CTS/Assistant tối đa 3 giây, đổi
-mapping CTS ↔ Google Assistant và tile khôi phục log. Những mục này là tùy chọn;
-setup cơ bản không cần bật.
+Tab **Beta** gồm: **Đánh thức bằng giọng nói** (bật mặc định, có nút thiết lập lại bất cứ lúc nào), **Nút kết nối nhanh trên Cài đặt nhanh** (bật mặc định), âm báo riêng tối đa 3 giây và đổi phím gọi Gemini ↔ Circle to Search.
 
 ## Dành cho người build source
 
