@@ -73,6 +73,20 @@ final class SetupCommands {
                 "pm grant " + self + " android.permission.READ_LOGS",
                 true
         ));
+        out.add(new Command(
+                "MindTrigger Assist",
+                "Allow display over other apps",
+                self,
+                "cmd appops set " + self + " SYSTEM_ALERT_WINDOW allow",
+                true
+        ));
+        out.add(new Command(
+                "MindTrigger Assist",
+                "Grant notification permission",
+                self,
+                "pm grant " + self + " android.permission.POST_NOTIFICATIONS",
+                true
+        ));
 
         out.add(new Command(
                 "Google",
@@ -136,6 +150,11 @@ final class SetupCommands {
      * reliably queryable here. The setup UI therefore requires explicit user
      * confirmation of the ColorOS navigation switch.
      */
+    static boolean shouldKeepBreeno(Command command, boolean choiceDone, boolean keepBreeno) {
+        // Removal is mandatory at the final gate, after voice configuration.
+        return SPEECH_ASSIST.equals(command.packageName);
+    }
+
     static List<Command> shizukuAll(String self) {
         ArrayList<Command> out = new ArrayList<>(all(self));
 

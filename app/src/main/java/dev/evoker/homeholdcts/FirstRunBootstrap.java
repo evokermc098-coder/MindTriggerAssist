@@ -30,6 +30,7 @@ final class FirstRunBootstrap {
     }
 
     static final int REQUEST_CODE = 7505;
+    private static final int BREENO_REQUEST_CODE = 7506;
     private static final String TAG = "HomeHoldCTS";
     // Legacy preference names are intentionally retained so upgrading from V5
     // does not discard an already completed shell bootstrap or its last log.
@@ -126,6 +127,14 @@ final class FirstRunBootstrap {
     }
 
     void onPermissionResult(int requestCode, int grantResult) {
+        if (requestCode == BREENO_REQUEST_CODE) {
+            if (pendingBreeno == null) return;
+            BreenoCallback result = pendingBreeno;
+            pendingBreeno = null;
+            if (grantResult == PackageManager.PERMISSION_GRANTED) restoreBreeno(result);
+            else result.onResult(false, "Bạn chưa cho phép Shizuku khôi phục Breeno. Có thể thử lại hoặc bỏ qua.");
+            return;
+        }
         if (requestCode != REQUEST_CODE) return;
         if (grantResult == PackageManager.PERMISSION_GRANTED) {
             executeSetup();
@@ -148,6 +157,11 @@ final class FirstRunBootstrap {
 
             try {
                 for (SetupCommands.Command c : SetupCommands.shizukuAll(self)) {
+                    if (SetupCommands.shouldKeepBreeno(c, false, true)) {
+                        appendReportRow(report, "SKIPPED", c.label, c.action, "Deferred: mandatory Breeno removal at final setup step");
+                        skip++;
+                        continue;
+                    }
                     if (c.requiresInstalledPackage
                             && !self.equals(c.packageName)
                             && !isInstalled(c.packageName)) {
@@ -277,6 +291,82 @@ final class FirstRunBootstrap {
                 .append(" | ")
                 .append(detail)
                 .append('\n');
+    }
+
+    interface BreenoCallback {
+        void onResult(boolean success, String detail);
+    }
+
+    // Explicit user opt-in only. Never reruns the original uninstall/bootstrap path.
+    private BreenoCallback pendingBreeno;
+
+    void restoreBreeno(BreenoCallback result) {
+        try {
+            if (!Shizuku.pingBinder()) {
+                result.onResult(false, "Hãy mở Shizuku, bấm Bắt đầu rồi quay lại thử.");
+                return;
+            }
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                pendingBreeno = result;
+                Shizuku.requestPermission(BREENO_REQUEST_CODE);
+                return;
+            }
+        } catch (Throwable error) {
+            pendingBreeno = null;
+            result.onResult(false, String.valueOf(error.getMessage()));
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                if (!Shizuku.pingBinder()
+                        || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                    result.onResult(false, "Mở Shizuku và cấp quyền cho MindTrigger trước, rồi thử lại.");
+                    return;
+                }
+                ShellResult restored = shell("cmd package install-existing --user 0 com.heytap.speechassist"
+                        + " && pm enable --user 0 com.heytap.speechassist");
+                if (restored.exitCode != 0) {
+                    result.onResult(false, restored.stdout + "\n" + restored.stderr);
+                    return;
+                }
+                ShellResult opened = shell("component=$(cmd package resolve-activity --brief --user 0"
+                        + " -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
+                        + " com.heytap.speechassist | tail -n 1); "
+                        + "case \"$component\" in com.heytap.speechassist/*) "
+                        + "am start --user 0 -W -n \"$component\";; "
+                        + "*) echo 'Breeno đã khôi phục nhưng không tìm được màn hình mở ứng dụng.' >&2; exit 1;; esac");
+                boolean ok = opened.exitCode == 0
+                        && !opened.stdout.contains("Error:") && !opened.stderr.contains("Error:");
+                result.onResult(ok, opened.stdout + "\n" + opened.stderr);
+            } catch (Throwable failure) {
+                result.onResult(false, String.valueOf(failure.getMessage()));
+            }
+        });
+    }
+
+    // Final setup gate: never start the watcher until user-0 removal is verified.
+    void removeBreenoForFinalSetup(BreenoCallback result) {
+        executor.execute(() -> {
+            try {
+                if (!Shizuku.pingBinder()
+                        || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                    result.onResult(false, "Mở Shizuku và cấp quyền cho MindTrigger, rồi bấm thử lại ở bước cuối.");
+                    return;
+                }
+                ShellResult removed = shell("pm uninstall --user 0 com.heytap.speechassist");
+                ShellResult remaining = shell("pm list packages --user 0 com.heytap.speechassist");
+                boolean installed = false;
+                for (String line : remaining.stdout.split("\n")) {
+                    if ("package:com.heytap.speechassist".equals(line.trim())) installed = true;
+                }
+                boolean ok = remaining.exitCode == 0 && remaining.stderr.isEmpty() && !installed
+                        && !remaining.stdout.contains("Error");
+                result.onResult(ok, removed.stdout + "\n" + removed.stderr
+                        + "\n" + remaining.stdout + "\n" + remaining.stderr);
+            } catch (Throwable failure) {
+                result.onResult(false, String.valueOf(failure.getMessage()));
+            }
+        });
     }
 
     private ShellResult shell(String command) throws Exception {

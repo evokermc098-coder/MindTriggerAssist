@@ -83,10 +83,10 @@ public class MainActivity extends Activity {
     static final boolean DEFAULT_VIBRATE_ON_CTS = true;
     static final boolean DEFAULT_SOUND_ON_ACTIVATION = true;
     static final boolean DEFAULT_POWER_GEMINI_EXPERIMENTAL = true;
-    static final boolean DEFAULT_VOICE_WAKE_ASSISTANT_EXPERIMENTAL = false;
+    static final boolean DEFAULT_VOICE_WAKE_ASSISTANT_EXPERIMENTAL = true;
     static final boolean DEFAULT_SWAP_CTS_ASSISTANT_EXPERIMENTAL = false;
     static final boolean DEFAULT_BETA_SLOW_ANIMATIONS = false;
-    static final boolean DEFAULT_BETA_QUICK_SETTINGS_LOG_RECOVERY = false;
+    static final boolean DEFAULT_BETA_QUICK_SETTINGS_LOG_RECOVERY = true;
     static final int DEFAULT_CTS_DELAY_MS = 200;
     static final int MAX_CTS_DELAY_MS = 1000;
 
@@ -105,12 +105,10 @@ public class MainActivity extends Activity {
     private static final String EXTRA_RECREATE_SETUP_PAGE =
             "dev.evoker.homeholdcts.extra.RECREATE_SETUP_PAGE";
 
-    private static final int SETUP_PAGE_PRIVILEGED = 0;
-    private static final int SETUP_PAGE_GESTURE = 1;
-    private static final int SETUP_PAGE_BACKGROUND = 2;
-    private static final int SETUP_PAGE_GOOGLE = 3;
-    private static final int SETUP_PAGE_RUN = 4;
-    private static final int SETUP_PAGE_COUNT = 5;
+    private static final int SETUP_PAGE_PREPARE = 0;
+    private static final int SETUP_PAGE_COLOROS = 1;
+    private static final int SETUP_PAGE_RUN = 2;
+    private static final int SETUP_PAGE_COUNT = 3;
 
     private static final int TAB_SETUP = 1;
     private static final int TAB_ADVANCED = 2;
@@ -124,15 +122,15 @@ public class MainActivity extends Activity {
     // One visual grid for every tab.  These values deliberately live beside
     // the UI-only constants: changing them must never affect setup or watcher
     // behavior.
-    private static final int UI_PAGE_SIDE_DP = 20;
-    private static final int UI_PAGE_TOP_DP = 12;
-    private static final int UI_PAGE_BOTTOM_DP = 32;
-    private static final int UI_CARD_GAP_DP = 14;
-    private static final int UI_CARD_RADIUS_DP = 20;
+    private static final int UI_PAGE_SIDE_DP = 16;
+    private static final int UI_PAGE_TOP_DP = 8;
+    private static final int UI_PAGE_BOTTOM_DP = 24;
+    private static final int UI_CARD_GAP_DP = 12;
+    private static final int UI_CARD_RADIUS_DP = 24;
     private static final int UI_NESTED_CARD_RADIUS_DP = 16;
 
     private int currentTab = TAB_SETUP;
-    private int currentSetupPage = SETUP_PAGE_PRIVILEGED;
+    private int currentSetupPage = SETUP_PAGE_PREPARE;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -226,6 +224,7 @@ private final ServiceConnection watcherConnection =
     private FrameLayout contentHost;
     private BottomNavigationView bottomNav;
     private boolean setupWizardActive;
+    private View permissionMonitoringWarningCard;
 
     private FrameLayout setupWizardHost;
     private final ArrayList<View> setupWizardPages = new ArrayList<>();
@@ -264,7 +263,6 @@ private final ServiceConnection watcherConnection =
     private LinearLayout autoLaunchConfirmedBlock;
 
     private MaterialButton shizukuButton;
-    private MaterialButton pcButton;
     private LinearLayout step1Methods;
 
     private ActionRow readLogsRow;
@@ -326,7 +324,7 @@ private final ServiceConnection watcherConnection =
         }
 
         int restoredSetupPage = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getInt(PREF_SETUP_UI_PAGE, SETUP_PAGE_PRIVILEGED);
+                .getInt(PREF_SETUP_UI_PAGE, SETUP_PAGE_PREPARE);
         if (launchIntent != null
                 && launchIntent.hasExtra(EXTRA_RECREATE_SETUP_PAGE)) {
             restoredSetupPage = launchIntent.getIntExtra(
@@ -338,7 +336,7 @@ private final ServiceConnection watcherConnection =
                     STATE_SETUP_PAGE,
                     restoredSetupPage);
         }
-        currentSetupPage = Math.max(SETUP_PAGE_PRIVILEGED,
+        currentSetupPage = Math.max(SETUP_PAGE_PREPARE,
                 Math.min(SETUP_PAGE_RUN, restoredSetupPage));
 
         // The onboarding wizard is a one-time surface. Once completed, the
@@ -346,9 +344,16 @@ private final ServiceConnection watcherConnection =
         // and can never reopen the wizard automatically or from bottom nav.
         setupWizardActive = !getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean(PREF_SETUP_UI_FINISHED, false);
+        if (setupWizardActive && (!pref("voice_wake_choice_done") || !isReadLogsGranted())) {
+            currentSetupPage = SETUP_PAGE_PREPARE;
+        }
 
+        MaterialPresentation.apply(this);
         loadColors();
         configureWindow();
+        setLogSessionRecoveryTileEnabled(getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean(PREF_BETA_QUICK_SETTINGS_LOG_RECOVERY,
+                        DEFAULT_BETA_QUICK_SETTINGS_LOG_RECOVERY));
 
         bootstrap = new FirstRunBootstrap(this, new FirstRunBootstrap.Callback() {
             @Override
@@ -452,7 +457,7 @@ private final ServiceConnection watcherConnection =
     @Override
     public void onBackPressed() {
         if (setupWizardActive && currentTab == TAB_SETUP) {
-            if (currentSetupPage > SETUP_PAGE_PRIVILEGED) {
+            if (currentSetupPage > SETUP_PAGE_PREPARE) {
                 setSetupWizardPage(currentSetupPage - 1, true);
             } else {
                 super.onBackPressed();
@@ -591,15 +596,8 @@ protected void onStop() {
                 1f));
 
         bottomNav = new BottomNavigationView(this);
-        bottomNav.setBackgroundColor(surfaceContainer);
-        bottomNav.setItemIconTintList(makeNavColorStateList());
-        bottomNav.setItemTextColor(makeNavColorStateList());
         bottomNav.setLabelVisibilityMode(BottomNavigationView.LABEL_VISIBILITY_LABELED);
         bottomNav.setItemActiveIndicatorEnabled(true);
-        bottomNav.setItemActiveIndicatorColor(
-                ColorStateList.valueOf(primaryContainer));
-        bottomNav.setElevation(0f);
-        bottomNav.setTranslationZ(0f);
 
         Menu menu = bottomNav.getMenu();
         menu.add(Menu.NONE, TAB_SETUP, Menu.NONE, tr("Setup"))
@@ -626,6 +624,15 @@ protected void onStop() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            androidx.core.graphics.Insets sys = windowInsets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            contentHost.setPadding(sys.left, sys.top, sys.right, 0);
+            bottomNav.setPadding(sys.left, 0, sys.right, sys.bottom);
+            return windowInsets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(root);
+
         return root;
     }
 
@@ -636,7 +643,7 @@ protected void onStop() {
         screen.setPadding(dp(22), dp(10), dp(22), 0);
 
         // Android/OOBE-style setup: no app bottom navigation and no Close button.
-        setupWizardEyebrow = sectionEyebrow("SETUP · PAGE 1 OF 5");
+        setupWizardEyebrow = sectionEyebrow("SETUP · PAGE 1 OF 3");
         screen.addView(setupWizardEyebrow,
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -673,10 +680,16 @@ protected void onStop() {
         setupWizardHost = new FrameLayout(this);
         setupWizardPages.clear();
 
-        addSetupWizardPage(page -> addStep1(page));
-        addSetupWizardPage(page -> addGestureRequirement(page));
-        addSetupWizardPage(page -> addStep2(page));
-        addSetupWizardPage(page -> addStep3(page));
+        addSetupWizardPage(page -> {
+            page.addView(buildColorOsPermissionMonitoringWarning(), margins(0, 0, 0, UI_CARD_GAP_DP));
+            addVoiceWakeStep(page);
+            addStep1(page);
+        });
+        addSetupWizardPage(page -> {
+            addGestureRequirement(page);
+            addStep2(page);
+            addStep3(page);
+        });
         addSetupWizardPage(page -> {
             // StableUI R3: use the original V5 Run card and its untouched
             // click handler. The wizard footer never starts runtime code.
@@ -741,7 +754,8 @@ protected void onStop() {
             // exclusively by the original V5 Run button above. This prevents
             // wizard/UI lifecycle from entering the watcher start path.
             boolean watcherReady = isWatcherRunning()
-                    && watcherSessionState == WatcherIpc.STATE_ACTIVE;
+                    && watcherSessionState == WatcherIpc.STATE_ACTIVE
+                    && pref("breeno_final_cleanup_verified");
             if (!watcherReady) {
                 Toast.makeText(
                         this,
@@ -788,6 +802,9 @@ protected void onStop() {
         LinearLayout root = pageRoot();
 
         addTopBar(root, "Setup", "Setup & health");
+        root.addView(buildColorOsPermissionMonitoringWarning(),
+                margins(0, 0, 0, UI_CARD_GAP_DP));
+
 
         TextView intro = supporting(
                 "Manage setup and fix warnings here. The first-run guide will not return.");
@@ -796,13 +813,12 @@ protected void onStop() {
         // Reuse the exact same sections/backends as onboarding. Because
         // buildingSetupWizard is false, each section renders in its normal
         // compact card form suitable for a scrollable app tab.
+        addVoiceWakeStep(root);
         addStep1(root);
         addGestureRequirement(root);
         addStep2(root);
         addStep3(root);
         addRunCard(root);
-        root.addView(buildColorOsPermissionMonitoringWarning(),
-                margins(0, 0, 0, UI_CARD_GAP_DP));
 
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -831,7 +847,7 @@ protected void onStop() {
     }
 
     private void setSetupWizardPage(int page, boolean scrollToTop) {
-        int clamped = Math.max(SETUP_PAGE_PRIVILEGED,
+        int clamped = Math.max(SETUP_PAGE_PREPARE,
                 Math.min(SETUP_PAGE_RUN, page));
         currentSetupPage = clamped;
 
@@ -857,17 +873,13 @@ protected void onStop() {
         }
 
         String[] titles = {
-                "Shizuku setup",
-                "ColorOS gesture",
-                "Background access",
-                "Google & Gemini",
+                "Cấp quyền & giọng nói",
+                "Cài đặt ColorOS",
                 "Ready to run"
         };
         String[] hints = {
-                "Run the privileged bootstrap first. Shizuku is only needed for setup, not normal runtime.",
-                "Enable and verify the ColorOS long-press entry point used by MindTrigger Assist.",
-                "Configure overlay and retention settings used by the stable V5 watcher.",
-                "Verify Google and Gemini are actually unrestricted in Android battery settings.",
+                "Chọn dùng đánh thức giọng nói (nếu cần), rồi chạy Shizuku/ADB để cấp quyền tự động.",
+                "Bật nhấn giữ, khóa MindTrigger trong Gần đây và xác nhận tự động khởi chạy Google / Gemini.",
                 "Review the final state, start MindTrigger Assist, then approve Android device-log access."
         };
 
@@ -889,7 +901,7 @@ protected void onStop() {
         }
 
         if (setupBackButton != null) {
-            boolean canBack = currentSetupPage > SETUP_PAGE_PRIVILEGED;
+            boolean canBack = currentSetupPage > SETUP_PAGE_PREPARE;
             setupBackButton.setVisibility(canBack ? View.VISIBLE : View.INVISIBLE);
             setupBackButton.setEnabled(canBack);
         }
@@ -898,7 +910,8 @@ protected void onStop() {
             boolean finalPage = currentSetupPage == SETUP_PAGE_RUN;
             boolean complete = isCurrentSetupPageComplete();
             boolean watcherReady = isWatcherRunning()
-                    && watcherSessionState == WatcherIpc.STATE_ACTIVE;
+                    && watcherSessionState == WatcherIpc.STATE_ACTIVE
+                    && pref("breeno_final_cleanup_verified");
             setupNextButton.setEnabled(finalPage ? watcherReady : complete);
             setupNextButton.setAlpha(setupNextButton.isEnabled() ? 1f : 0.45f);
             setupNextButton.setText(tr(finalPage ? "Finish" : "Continue"));
@@ -907,14 +920,11 @@ protected void onStop() {
 
     private boolean isCurrentSetupPageComplete() {
         switch (currentSetupPage) {
-            case SETUP_PAGE_PRIVILEGED:
-                return isReadLogsGranted();
-            case SETUP_PAGE_GESTURE:
-                return pref(PREF_GESTURE_CONFIRMED);
-            case SETUP_PAGE_BACKGROUND:
-                return Settings.canDrawOverlays(this)
-                        && pref(PREF_RECENTS_LOCKED);
-            case SETUP_PAGE_GOOGLE:
+            case SETUP_PAGE_PREPARE:
+                return isColorOsPermissionMonitoringDisabled()
+                        && pref("voice_wake_choice_done")
+                        && isReadLogsGranted();
+            case SETUP_PAGE_COLOROS:
                 boolean googleInstalled = packageExists(SetupCommands.GOOGLE);
                 boolean geminiInstalled = packageExists(SetupCommands.GEMINI);
                 boolean assistantOk = !googleInstalled || isGoogleAssistantSelected();
@@ -925,7 +935,10 @@ protected void onStop() {
                 boolean autoLaunchOk = (!googleInstalled && !geminiInstalled)
                         || (pref(PREF_GOOGLE_AUTOSTART)
                         && pref(PREF_GEMINI_AUTOSTART));
-                return assistantOk
+                return pref(PREF_GESTURE_CONFIRMED)
+                        && Settings.canDrawOverlays(this)
+                        && pref(PREF_RECENTS_LOCKED)
+                        && assistantOk
                         && googleBatteryOk
                         && geminiBatteryOk
                         && autoLaunchOk;
@@ -1142,14 +1155,14 @@ protected void onStop() {
         shellBody.addView(shellDesc, margins(0, 4, 0, 12));
 
         MaterialButton rerun = filledTonalButton("Run again with Shizuku");
-        rerun.setOnClickListener(v -> bootstrap.runNow());
+        rerun.setOnClickListener(v -> {
+            if (!isColorOsPermissionMonitoringDisabled()) {
+                showPermissionMonitoringRequiredDialog();
+                return;
+            }
+            bootstrap.runNow();
+        });
         shellBody.addView(rerun);
-
-        MaterialButton copyPc = outlinedButton("Copy PC one-shot");
-        copyPc.setOnClickListener(v -> copy(
-                "MindTrigger Assist one-shot",
-                SetupCommands.pcOneShot(getPackageName())));
-        shellBody.addView(copyPc, margins(0, 8, 0, 0));
 
         shellBody.addView(miniTitle("Last command execution"), margins(0, 16, 0, 4));
 
@@ -1215,34 +1228,6 @@ protected void onStop() {
 
         addTopBar(root, "Beta", "Experimental features");
 
-        MaterialCardView intro = sectionCard();
-        LinearLayout introBody = sectionBody();
-        introBody.addView(text("V16.2", 20, onSurface, Typeface.BOLD));
-        introBody.addView(supporting(
-                "Try optional features without changing background protection."),
-                margins(0, 4, 0, 0));
-        intro.addView(introBody);
-        root.addView(intro, margins(0, 0, 0, 14));
-
-        MaterialCardView animation = sectionCard();
-        LinearLayout animationBody = sectionBody();
-        animationBody.addView(text("Slow-motion transitions", 20, onSurface, Typeface.BOLD));
-        animationBody.addView(supporting(
-                "Animate tab changes with fade, zoom and movement. This affects UI presentation only."),
-                margins(0, 4, 0, 10));
-
-        MaterialSwitch slowMotion = new MaterialSwitch(this);
-        slowMotion.setText(tr("Enable slow-motion animation"));
-        slowMotion.setTextColor(onSurface);
-        slowMotion.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getBoolean(PREF_BETA_SLOW_ANIMATIONS, DEFAULT_BETA_SLOW_ANIMATIONS));
-        slowMotion.setOnCheckedChangeListener((button, checked) ->
-                getSharedPreferences(PREFS, MODE_PRIVATE)
-                        .edit().putBoolean(PREF_BETA_SLOW_ANIMATIONS, checked).apply());
-        animationBody.addView(slowMotion);
-        animation.addView(animationBody);
-        root.addView(animation, margins(0, 0, 0, 14));
-
         MaterialCardView voice = sectionCard();
         LinearLayout voiceBody = sectionBody();
         voiceBody.addView(text("Voice wake", 20, onSurface, Typeface.BOLD));
@@ -1262,6 +1247,9 @@ protected void onStop() {
             syncWatcherPrefs();
         });
         voiceBody.addView(voiceWake);
+        MaterialButton rerunVoiceWake = outlinedButton("Thiết lập lại đánh thức bằng giọng nói");
+        rerunVoiceWake.setOnClickListener(v -> showVoiceWakeReSetupDialog(voiceWake));
+        voiceBody.addView(rerunVoiceWake, margins(0, 10, 0, 0));
         voice.addView(voiceBody);
         root.addView(voice, margins(0, 0, 0, 14));
 
@@ -1998,7 +1986,7 @@ private void addGestureRequirement(LinearLayout root) {
                     onPrimaryContainer));
     header.addView(badgeRow);
 
-    body.addView(header);
+    if (!buildingSetupWizard) body.addView(header);
 
     gestureStatus = statusText();
     body.addView(
@@ -2018,7 +2006,11 @@ private void addGestureRequirement(LinearLayout root) {
     gestureActionFeedback.setVisibility(View.GONE);
     gestureSetupBlock.addView(gestureActionFeedback, margins(0, 0, 0, 8));
 
-    addGestureWalkthrough(gestureSetupBlock);
+    // ColorOS blocks direct navigation here. Keep the manual guide only;
+    // homeScreenSettings opens Recent Tasks Manager and is unrelated to gestures.
+    LinearLayout gesturePictures = column();
+    addGestureWalkthrough(gesturePictures);
+    addSetupDisclosure(gestureSetupBlock, "ColorOS gesture guide", gesturePictures);
 
     MaterialButton showRecovery = outlinedButton("Can't find the gesture switch?");
     gestureSetupBlock.addView(showRecovery, margins(0, 12, 0, 0));
@@ -2287,32 +2279,17 @@ private void showGestureGuideDialog() {
  * always agree on a foreground/background pair.
  */
 private void showAppDialog(MaterialAlertDialogBuilder builder) {
-    androidx.appcompat.app.AlertDialog dialog = builder.create();
-    dialog.setOnShowListener(ignored -> {
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(roundRect(surfaceContainer, 28));
-        }
-
-        TextView title = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-        if (title != null) title.setTextColor(onSurface);
-
-        TextView message = dialog.findViewById(android.R.id.message);
-        if (message != null) message.setTextColor(onSurfaceVariant);
-
-        android.widget.Button positive = dialog.getButton(
-                android.content.DialogInterface.BUTTON_POSITIVE);
-        if (positive != null) positive.setTextColor(primary);
-
-        android.widget.Button negative = dialog.getButton(
-                android.content.DialogInterface.BUTTON_NEGATIVE);
-        if (negative != null) negative.setTextColor(primary);
-    });
-    dialog.show();
+    // The same builder retains every existing action and dismissal callback.
+    builder.create().show();
 }
 
 
 private void confirmShizukuSetup() {
+    if (!isColorOsPermissionMonitoringDisabled()) {
+        showPermissionMonitoringRequiredDialog();
+        return;
+    }
+
     try {
         if (!Shizuku.pingBinder()) {
             updatePrivilegedActionFeedback("SHIZUKU_NOT_RUNNING");
@@ -2327,7 +2304,7 @@ private void confirmShizukuSetup() {
 
     showAppDialog(new MaterialAlertDialogBuilder(this)
             .setTitle(tr("Confirm Shizuku setup"))
-            .setMessage(tr("Shizuku first-run will grant privileged setup access and remove com.heytap.speechassist plus com.coloros.colordirectservice from user 0 using pm uninstall --user 0. The system-partition APKs are not erased. Continue only if you understand these changes."))
+            .setMessage("App sẽ cấp quyền cần thiết và gỡ ColorDirectService cho người dùng chính. Breeno được giữ tạm để bạn thiết lập giọng nói, rồi bắt buộc gỡ ở bước cuối. Tệp ứng dụng hệ thống vẫn còn để khôi phục sau.")
             .setNegativeButton(tr("Cancel"), null)
             .setPositiveButton(tr("Continue"), (dialog, which) -> { dialog.dismiss(); if (bootstrap != null) bootstrap.runNow(); }));
 }
@@ -2465,32 +2442,24 @@ private MaterialButton themeModeButton(String label, String mode) {
 }
 
     private void addTopBar(LinearLayout root, String titleText, String subtitleText) {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(0, dp(12), 0, dp(16));
+        LinearLayout header = column();
+        header.setPadding(dp(4), dp(12), dp(4), dp(8));
 
-        LinearLayout titles = column();
-        TextView pageTitle = text(titleText, 27, onSurface, Typeface.BOLD);
-        pageTitle.setLineSpacing(0, 1.02f);
-        titles.addView(pageTitle);
+        TextView title = text(titleText, 28, onSurface, Typeface.NORMAL);
+        header.addView(title, matchWrap());
 
-        TextView subtitle = text(
-                subtitleText,
-                14,
-                primary,
-                Typeface.BOLD);
-        subtitle.setPadding(0, dp(3), 0, 0);
-        titles.addView(subtitle);
-
-        bar.addView(titles, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        if ("MindTrigger Assist".equals(titleText)) {
-            bar.addView(pill("V16 RC1", primaryContainer, onPrimaryContainer));
+        if (subtitleText != null && !subtitleText.isEmpty()) {
+            TextView sub = text(subtitleText, 14, onSurfaceVariant, Typeface.NORMAL);
+            header.addView(sub, margins(0, 2, 0, 0));
         }
 
-        root.addView(bar, matchWrap());
+        if ("MindTrigger Assist".equals(titleText)) {
+            header.addView(
+                    pill(BuildConfig.VERSION_NAME, primaryContainer, onPrimaryContainer),
+                    margins(0, 8, 0, 0));
+        }
+
+        root.addView(header, matchWrap());
     }
 
     private void addHero(LinearLayout root) {
@@ -2632,51 +2601,33 @@ private void addCriticalRequirements(LinearLayout root) {
         step1Status = statusText();
         body.addView(step1Status, margins(0, 12, 0, 6));
 
+        LinearLayout setupDetails = column();
         readLogsRow = actionRow(
                 "READ_LOGS permission",
                 "Granted once and kept after restart.",
                 "Check",
                 v -> refreshAll());
-        body.addView(readLogsRow.root, margins(0, 6, 0, 0));
+        setupDetails.addView(readLogsRow.root, margins(0, 6, 0, 0));
 
         logSessionRow = actionRow(
                 "Device log access session",
                 "Android may ask again when this session reconnects.",
                 "Reconnect",
                 v -> armLogSessionReconnectWhenTop(true));
-        body.addView(logSessionRow.root, margins(0, 8, 0, 0));
+        setupDetails.addView(logSessionRow.root, margins(0, 8, 0, 0));
 
         step1Methods = new LinearLayout(this);
-        step1Methods.setOrientation(LinearLayout.HORIZONTAL);
+        step1Methods.setOrientation(LinearLayout.VERTICAL);
         step1Methods.setGravity(Gravity.CENTER_VERTICAL);
 
-        shizukuButton = filledTonalButton("Run setup with Shizuku");
+        shizukuButton = filledButton("Run setup with Shizuku");
         shizukuButton.setOnClickListener(v -> confirmShizukuSetup());
 
-        pcButton = outlinedButton("Copy ADB one-shot");
-        pcButton.setOnClickListener(v -> {
-            String cmd = SetupCommands.pcOneShot(getPackageName());
-            copy("MindTrigger Assist one-shot", cmd);
-            Toast.makeText(this,
-                    tr("ADB command copied. Run it once from a computer, then return to MindTrigger Assist."),
-                    Toast.LENGTH_LONG).show();
-            if (privilegedActionFeedback != null) {
-                privilegedActionFeedback.setText(tr(
-                        "ADB one-shot copied. Waiting for you to run it on the connected computer."));
-                privilegedActionFeedback.setTextColor(primary);
-                privilegedActionFeedback.setVisibility(View.VISIBLE);
-            }
-        });
-
         step1Methods.addView(shizukuButton, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        pcLp.setMargins(dp(12), 0, 0, 0);
-        step1Methods.addView(pcButton, pcLp);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         body.addView(step1Methods, margins(0, 10, 0, 0));
+        addSetupDisclosure(body, "Chi tiết quyền truy cập", setupDetails);
 
         privilegedActionFeedback = statusText();
         privilegedActionFeedback.setVisibility(View.GONE);
@@ -2722,6 +2673,191 @@ private void addStep2(LinearLayout root) {
     attachSetupSection(root, shell, body, 14);
 }
 
+private void addVoiceWakeStep(LinearLayout root) {
+    MaterialCardView card = sectionCard();
+    LinearLayout body = sectionBody();
+    body.addView(text("Đánh thức bằng giọng nói", 20, onSurface, Typeface.BOLD));
+    LinearLayout details = column();
+    LinearLayout summary = column();
+    TextView choiceSummary = supporting(pref("voice_wake_skipped") ? "Đã bỏ qua. Bạn có thể bật bất cứ lúc nào." : "Đã xác nhận thiết lập giọng nói.");
+    summary.addView(choiceSummary);
+    MaterialButton reopen = outlinedButton("Thiết lập lại");
+    summary.addView(reopen, margins(0, 8, 0, 0));
+    boolean collapsed = pref("voice_wake_choice_done");
+    details.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+    summary.setVisibility(collapsed ? View.VISIBLE : View.GONE);
+    reopen.setOnClickListener(v -> {
+        details.setVisibility(View.VISIBLE);
+        summary.setVisibility(View.GONE);
+    });
+    Runnable advance = () -> {
+        choiceSummary.setText(pref("voice_wake_skipped") ? "Đã bỏ qua. Bạn có thể bật bất cứ lúc nào." : "Đã xác nhận thiết lập giọng nói.");
+        details.setVisibility(View.GONE);
+        summary.setVisibility(View.VISIBLE);
+        refreshAll();
+        updateSetupWizardChrome();
+        card.post(() -> {
+            if (setupWizardActive && setupScroll != null) {
+                setupScroll.smoothScrollTo(0, card.getBottom());
+            } else {
+                android.view.ViewParent parent = root.getParent();
+                if (parent instanceof ScrollView) {
+                    ((ScrollView) parent).smoothScrollTo(0, card.getBottom());
+                }
+            }
+        });
+    };
+    details.addView(supporting("Bạn có muốn kích hoạt tính năng đánh thức bằng giọng nói không? Khi đồng ý, app sẽ khôi phục và mở Breeno để bạn thiết lập. Ở bước cuối, app sẽ gỡ Breeno khỏi người dùng chính để MindTrigger hoạt động."), margins(0, 8, 0, 10));
+    TextView status = supporting("Thiết lập trong Breeno, sau đó quay lại đây và bấm Đã thiết lập xong. App không tự kiểm tra được cài đặt này.");
+    MaterialButton enable = filledButton("Có, mở Breeno");
+    MaterialButton done = filledTonalButton("Đã thiết lập xong");
+    done.setEnabled(pref("voice_wake_opened"));
+    enable.setOnClickListener(v -> {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("voice_wake_keep_breeno", true).putBoolean("breeno_final_cleanup_verified", false).apply();
+        enable.setEnabled(false);
+        status.setText("Đang khôi phục và mở Breeno…");
+        bootstrap.restoreBreeno((success, detail) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            enable.setEnabled(true);
+            if (success) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("voice_wake_opened", true).apply();
+                done.setEnabled(true);
+                status.setText("Breeno đã mở. Thiết lập đánh thức bằng giọng nói rồi quay lại đây.");
+            } else {
+                status.setText("Chưa mở được Breeno. Hãy kiểm tra Shizuku đã chạy và đã cấp quyền cho MindTrigger. Bạn vẫn có thể bỏ qua.");
+                new MaterialAlertDialogBuilder(this).setTitle("Chưa mở được Breeno")
+                        .setMessage(detail).setPositiveButton("Đóng", null).show();
+            }
+        }));
+    });
+    done.setOnClickListener(v -> {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("voice_wake_choice_done", true)
+                .putBoolean("voice_wake_skipped", false)
+                .putBoolean(PREF_VOICE_WAKE_ASSISTANT_EXPERIMENTAL, true)
+                .apply();
+        syncWatcherPrefs();
+        if (setupWizardActive) {
+            status.setText("Đã ghi nhận. Breeno sẽ được gỡ ở bước cuối trước khi chạy MindTrigger.");
+            advance.run();
+            return;
+        }
+        done.setEnabled(false);
+        enable.setEnabled(false);
+        status.setText("Đang gỡ Breeno để MindTrigger hoạt động lại…");
+        bootstrap.removeBreenoForFinalSetup((success, detail) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            enable.setEnabled(true);
+            if (!success) {
+                done.setEnabled(true);
+                status.setText("Chưa gỡ được Breeno. Kiểm tra Shizuku rồi bấm Đã thiết lập xong lại.");
+                new MaterialAlertDialogBuilder(this).setTitle("Chưa gỡ được Breeno")
+                        .setMessage(detail).setPositiveButton("Đóng", null).show();
+                return;
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("voice_wake_keep_breeno", false)
+                    .putBoolean("voice_wake_opened", false)
+                    .putBoolean("breeno_final_cleanup_verified", true)
+                    .apply();
+            status.setText("Đã thiết lập xong và gỡ Breeno.");
+            Toast.makeText(this, "Đã thiết lập đánh thức bằng giọng nói và gỡ Breeno.", Toast.LENGTH_LONG).show();
+            advance.run();
+        }));
+    });
+    MaterialButton skip = textButton("Bỏ qua");
+    skip.setOnClickListener(v -> {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("voice_wake_choice_done", true).putBoolean("voice_wake_skipped", true).apply();
+        status.setText("Bạn có thể bật sau trong Thiết lập → Đánh thức bằng giọng nói → Có, mở Breeno.");
+        Toast.makeText(this, "Có thể bật sau trong Thiết lập → Đánh thức bằng giọng nói.", Toast.LENGTH_LONG).show();
+        advance.run();
+    });
+    details.addView(enable);
+    details.addView(status, margins(0, 10, 0, 10));
+    details.addView(done);
+    details.addView(skip);
+    details.addView(supporting("Bật sau: vào Thiết lập trong MindTrigger → Đánh thức bằng giọng nói → Có, mở Breeno. Trong Breeno, làm theo hướng dẫn bật đánh thức bằng giọng nói, rồi quay lại xác nhận."), margins(0, 10, 0, 0));
+    body.addView(details);
+    body.addView(summary);
+    card.addView(body);
+    root.addView(card, margins(0, 0, 0, UI_CARD_GAP_DP));
+}
+
+private void showVoiceWakeReSetupDialog(MaterialSwitch voiceWakeSwitch) {
+    LinearLayout box = column();
+    box.setPadding(dp(20), dp(12), dp(20), dp(4));
+    box.addView(supporting("App sẽ khôi phục và mở Breeno để bạn bật đánh thức bằng giọng nói (Xiaobu Xiaobu). Sau khi bật xong trong Breeno, quay lại đây và bấm \"Đã thiết lập xong & gỡ Breeno\"."), margins(0, 0, 0, 12));
+    TextView status = supporting("Bước 1: Bấm Mở Breeno để thiết lập giọng nói.");
+    box.addView(status, margins(0, 0, 0, 12));
+    MaterialButton openBreeno = filledButton("Mở Breeno");
+    MaterialButton finishCleanup = filledTonalButton("Đã thiết lập xong & gỡ Breeno");
+    finishCleanup.setEnabled(pref("voice_wake_opened"));
+    box.addView(openBreeno);
+    box.addView(finishCleanup, margins(0, 8, 0, 0));
+
+    androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+            .setTitle("Thiết lập lại đánh thức bằng giọng nói")
+            .setView(box)
+            .setNegativeButton(tr("Close"), null)
+            .create();
+
+    openBreeno.setOnClickListener(v -> {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("voice_wake_keep_breeno", true)
+                .putBoolean("breeno_final_cleanup_verified", false)
+                .apply();
+        openBreeno.setEnabled(false);
+        status.setText("Đang khôi phục và mở Breeno…");
+        bootstrap.restoreBreeno((success, detail) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            openBreeno.setEnabled(true);
+            if (success) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("voice_wake_opened", true)
+                        .apply();
+                finishCleanup.setEnabled(true);
+                status.setText("Breeno đã mở. Bật đánh thức bằng giọng nói xong hãy quay lại bấm nút bên dưới.");
+            } else {
+                status.setText("Chưa mở được Breeno. Kiểm tra Shizuku rồi thử lại.");
+                new MaterialAlertDialogBuilder(this).setTitle("Chưa mở được Breeno")
+                        .setMessage(detail).setPositiveButton("Đóng", null).show();
+            }
+        }));
+    });
+
+    finishCleanup.setOnClickListener(v -> {
+        finishCleanup.setEnabled(false);
+        openBreeno.setEnabled(false);
+        status.setText("Đang gỡ Breeno…");
+        bootstrap.removeBreenoForFinalSetup((success, detail) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            openBreeno.setEnabled(true);
+            if (!success) {
+                finishCleanup.setEnabled(true);
+                status.setText("Chưa gỡ được Breeno. Kiểm tra Shizuku rồi thử lại.");
+                new MaterialAlertDialogBuilder(this).setTitle("Chưa gỡ được Breeno")
+                        .setMessage(detail).setPositiveButton("Đóng", null).show();
+                return;
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("voice_wake_choice_done", true)
+                    .putBoolean("voice_wake_skipped", false)
+                    .putBoolean("voice_wake_keep_breeno", false)
+                    .putBoolean("voice_wake_opened", false)
+                    .putBoolean("breeno_final_cleanup_verified", true)
+                    .putBoolean(PREF_VOICE_WAKE_ASSISTANT_EXPERIMENTAL, true)
+                    .apply();
+            if (voiceWakeSwitch != null) voiceWakeSwitch.setChecked(true);
+            syncWatcherPrefs();
+            refreshAll();
+            Toast.makeText(this, "Đã thiết lập đánh thức bằng giọng nói và gỡ Breeno.", Toast.LENGTH_LONG).show();
+            dialog.dismiss();
+        }));
+    });
+
+    dialog.show();
+}
+
 private MaterialCardView buildColorOsPermissionMonitoringWarning() {
     MaterialCardView card = elevatedCard(
             Color.argb(30, Color.red(error), Color.green(error), Color.blue(error)),
@@ -2755,7 +2891,54 @@ private MaterialCardView buildColorOsPermissionMonitoringWarning() {
     body.addView(developerOptions, margins(0, 12, 0, 0));
 
     card.addView(body);
+    permissionMonitoringWarningCard = card;
+    updatePermissionMonitoringWarningVisibility();
     return card;
+}
+
+private void showPermissionMonitoringRequiredDialog() {
+    updatePermissionMonitoringWarningVisibility();
+    showAppDialog(new MaterialAlertDialogBuilder(this)
+            .setTitle("Chưa tắt giám sát quyền")
+            .setMessage("Không thể thiết lập khi ColorOS vẫn đang bật giám sát quyền. Hãy vào Tùy chọn nhà phát triển và bật \"Tắt giám sát quyền\" (trên ColorOS 16.0.7: tạm đổi ngôn ngữ máy sang Tiếng Anh rồi bật \"Disable system optimization\"), sau đó quay lại.")
+            .setNegativeButton(tr("Cancel"), null)
+            .setPositiveButton(tr("Open Developer options"), (dialog, which) -> {
+                dialog.dismiss();
+                SettingsNavigator.developerOptions(this);
+            }));
+}
+
+private boolean isColorOsPermissionMonitoringDisabled() {
+    try {
+        int oplusMonitor = Settings.Global.getInt(
+                getContentResolver(), "oplus_permission_monitor_enabled", -1);
+        if (oplusMonitor == 0) return true;
+        if (oplusMonitor == 1) return false;
+
+        int permMonitoring = Settings.Global.getInt(
+                getContentResolver(), "permission_monitoring", -1);
+        if (permMonitoring == 0) return true;
+        if (permMonitoring == 1) return false;
+    } catch (Throwable ignored) {
+    }
+    try {
+        Class<?> sp = Class.forName("android.os.SystemProperties");
+        java.lang.reflect.Method get = sp.getMethod("get", String.class, String.class);
+        String permEnable = String.valueOf(get.invoke(null, "persist.sys.permission.enable", ""));
+        if ("false".equalsIgnoreCase(permEnable)) return true;
+        if ("true".equalsIgnoreCase(permEnable)) return false;
+
+        String oplusRom = String.valueOf(get.invoke(null, "ro.build.version.oplusrom", ""));
+        return oplusRom.isEmpty();
+    } catch (Throwable ignored) {
+    }
+    return true;
+}
+
+private void updatePermissionMonitoringWarningVisibility() {
+    if (permissionMonitoringWarningCard == null) return;
+    permissionMonitoringWarningCard.setVisibility(
+            isColorOsPermissionMonitoringDisabled() ? View.GONE : View.VISIBLE);
 }
 
 
@@ -2795,6 +2978,8 @@ private void addStep3(LinearLayout root) {
     attachSetupSection(root, shell, body, 14);
 }
 
+    private boolean finalBreenoCleanupBusy;
+
     private void addRunCard(LinearLayout root) {
         MaterialCardView shell = elevatedCard(
                 surfaceContainerHigh,
@@ -2824,14 +3009,37 @@ private void addStep3(LinearLayout root) {
         body.addView(header);
 
         runButton = filledButton("Run MindTrigger Assist");
+        body.addView(supporting("Bước cuối bắt buộc: gỡ Breeno khỏi người dùng chính, sau đó mới chạy MindTrigger. Tệp ứng dụng hệ thống vẫn được giữ để có thể thiết lập lại sau."), margins(0, 12, 0, 0));
         runButton.setOnClickListener(v -> {
-            if (isWatcherRunning()
-                    && watcherSessionState
-                    != WatcherIpc.STATE_ACTIVE) {
-                armLogSessionReconnectWhenTop(true);
-            } else {
-                runWatcherWithGate();
+            if (finalBreenoCleanupBusy) return;
+            String missing = firstMissingRequiredStep();
+            if (missing != null) {
+                Toast.makeText(this, missing, Toast.LENGTH_LONG).show();
+                return;
             }
+            finalBreenoCleanupBusy = true;
+            runButton.setEnabled(false);
+            runButton.setText("Đang gỡ Breeno…");
+            bootstrap.removeBreenoForFinalSetup((success, detail) -> runOnUiThread(() -> {
+                finalBreenoCleanupBusy = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (!success) {
+                    refreshAll();
+                    new MaterialAlertDialogBuilder(this).setTitle("Chưa gỡ được Breeno")
+                            .setMessage("MindTrigger chưa được khởi chạy. Kiểm tra Shizuku rồi thử lại.\n\n" + detail)
+                            .setPositiveButton("Đóng", null).show();
+                    return;
+                }
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("voice_wake_keep_breeno", false)
+                        .putBoolean("voice_wake_opened", false)
+                        .putBoolean("breeno_final_cleanup_verified", true).apply();
+                if (isWatcherRunning() && watcherSessionState != WatcherIpc.STATE_ACTIVE) {
+                    armLogSessionReconnectWhenTop(true);
+                } else {
+                    runWatcherWithGate();
+                }
+            }));
         });
         body.addView(runButton, margins(0, 14, 0, 0));
 
@@ -2867,6 +3075,9 @@ private void addStep3(LinearLayout root) {
     private String firstMissingRequiredStep() {
         if (!termsAccepted())
             return tr("Accept Terms & Privacy before running.");
+
+        if (!isColorOsPermissionMonitoringDisabled())
+            return "Hãy bật \"Tắt giám sát quyền\" trong Tùy chọn nhà phát triển trước khi tiếp tục.";
 
         if (!isReadLogsGranted())
             return tr("Step 1: READ_LOGS has not been granted.");
@@ -2914,6 +3125,7 @@ private void addStep3(LinearLayout root) {
 
     private void refreshAll() {
         if (!isUiReadyForUpdates()) return;
+        updatePermissionMonitoringWarningVisibility();
         updateLastCommandTime();
         boolean readLogs = isReadLogsGranted();
         boolean overlay = Settings.canDrawOverlays(this);
@@ -3049,9 +3261,7 @@ private void addStep3(LinearLayout root) {
             step1Methods.setVisibility(step1Ready ? View.GONE : View.VISIBLE);
         }
         shizukuButton.setEnabled(!step1Ready);
-        pcButton.setEnabled(!step1Ready);
-        shizukuButton.setText("Run setup with Shizuku");
-        pcButton.setText("Copy ADB one-shot");
+        shizukuButton.setText(tr("Run setup with Shizuku"));
 
         setStepStatus(
                 step2Status,
@@ -3136,6 +3346,14 @@ private void addStep3(LinearLayout root) {
                             : "Complete setup first"));
         }
 
+        if (!pref("breeno_final_cleanup_verified")) {
+            runButton.setEnabled(ready && !finalBreenoCleanupBusy);
+            runButton.setText("Gỡ Breeno và bắt đầu");
+        }
+        if (finalBreenoCleanupBusy) {
+            runButton.setEnabled(false);
+            runButton.setText("Đang gỡ Breeno…");
+        }
         updateSetupWizardChrome();
     }
 
@@ -3372,10 +3590,6 @@ private void addStep3(LinearLayout root) {
         supportPage.setVisibility(tab == TAB_SUPPORT ? View.VISIBLE : View.GONE);
         aboutPage.setVisibility(tab == TAB_ABOUT ? View.VISIBLE : View.GONE);
 
-        boolean slowMotion = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getBoolean(PREF_BETA_SLOW_ANIMATIONS,
-                        DEFAULT_BETA_SLOW_ANIMATIONS);
-
         if (previousTab != tab
                 && !setupWizardActive
                 && incoming != null) {
@@ -3390,7 +3604,7 @@ private void addStep3(LinearLayout root) {
                     .translationY(0f)
                     .setInterpolator(new android.view.animation.PathInterpolator(
                             0.2f, 0f, 0f, 1f))
-                    .setDuration(slowMotion ? 440L : 240L)
+                    .setDuration(240L)
                     .start();
         } else if (incoming != null) {
             incoming.setAlpha(1f);
@@ -3572,28 +3786,30 @@ private void addStep3(LinearLayout root) {
             String number,
             String title,
             String description) {
+        if (buildingSetupWizard) return;
+
 
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setGravity(Gravity.TOP);
 
         TextView numberText = text(
                 number,
-                14,
+                13,
                 onPrimaryContainer,
                 Typeface.BOLD);
         numberText.setGravity(Gravity.CENTER);
-        numberText.setMinWidth(dp(36));
-        numberText.setMinHeight(dp(36));
+        numberText.setMinWidth(dp(28));
+        numberText.setMinHeight(dp(28));
         numberText.setPadding(0, 0, 0, 0);
         numberText.setBackground(
-                roundRect(primaryContainer, 18));
+                roundRect(primaryContainer, 14));
 
         LinearLayout.LayoutParams numberLp =
                 new LinearLayout.LayoutParams(
-                        dp(36),
-                        dp(36));
-        numberLp.setMargins(0, 0, dp(12), 0);
+                        dp(28),
+                        dp(28));
+        numberLp.setMargins(0, dp(2), dp(12), 0);
         line.addView(numberText, numberLp);
 
         LinearLayout copy = column();
@@ -3621,6 +3837,18 @@ private void addStep3(LinearLayout root) {
         parent.addView(line);
     }
 
+
+    private void addSetupDisclosure(LinearLayout parent, String title, LinearLayout detail) {
+        MaterialButton toggle = textButton(title);
+        detail.setVisibility(View.GONE);
+        toggle.setOnClickListener(v -> {
+            boolean show = detail.getVisibility() != View.VISIBLE;
+            detail.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(tr(show ? "Hide guide" : title));
+        });
+        parent.addView(toggle, margins(0, 4, 0, 0));
+        parent.addView(detail, matchWrap());
+    }
 
     private void addGuide(
             LinearLayout parent,
@@ -3685,39 +3913,16 @@ private void addStep3(LinearLayout root) {
     }
 
     private MaterialCardView sectionCard() {
-        MaterialCardView card = elevatedCard(
-                surfaceContainer,
-                UI_CARD_RADIUS_DP,
-                0f);
-        card.setStrokeColor(subtleOutline());
-        card.setStrokeWidth(dp(1));
-        return card;
+        return new MaterialCardView(this, null, R.attr.mtaOutlinedCardStyle);
     }
 
     private MaterialCardView nestedCard() {
-        MaterialCardView card = elevatedCard(
-                surfaceContainerHigh,
-                UI_NESTED_CARD_RADIUS_DP,
-                0f);
-        card.setStrokeColor(subtleOutline());
-        card.setStrokeWidth(dp(1));
-        return card;
+        return new MaterialCardView(this, null, R.attr.mtaFilledCardStyle);
     }
 
-    private MaterialCardView elevatedCard(
-            int color,
-            float radiusDp,
-            float elevationDp) {
-
-        MaterialCardView card = new MaterialCardView(this);
+    private MaterialCardView elevatedCard(int color, float radiusDp, float elevationDp) {
+        MaterialCardView card = new MaterialCardView(this, null, R.attr.mtaFilledCardStyle);
         card.setCardBackgroundColor(color);
-        card.setRadius(dp(radiusDp));
-        card.setCardElevation(dp(Math.min(1f, Math.max(0f, elevationDp))));
-        card.setUseCompatPadding(false);
-        card.setPreventCornerOverlap(true);
-        card.setStateListAnimator(null);
-        card.setElevation(0f);
-        card.setTranslationZ(0f);
         return card;
     }
 
@@ -3748,74 +3953,27 @@ private void addStep3(LinearLayout root) {
     }
 
     private MaterialButton filledButton(String label) {
-        MaterialButton b = baseButton(label);
-        b.setBackgroundTintList(flatTint(primary));
-        b.setTextColor(onPrimary);
-        b.setElevation(0f);
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaFilledButtonStyle);
     }
 
     private MaterialButton filledTonalButton(String label) {
-        MaterialButton b = baseButton(label);
-        b.setBackgroundTintList(flatTint(primaryContainer));
-        b.setTextColor(onPrimaryContainer);
-        b.setElevation(0f);
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaTonalButtonStyle);
     }
 
     private MaterialButton outlinedButton(String label) {
-        MaterialButton b = baseButton(label);
-        b.setBackgroundTintList(flatTint(Color.TRANSPARENT));
-        b.setTextColor(primary);
-        b.setStrokeColor(ColorStateList.valueOf(outline));
-        b.setStrokeWidth(dp(1));
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaOutlinedButtonStyle);
     }
 
     private MaterialButton textButton(String label) {
-        MaterialButton b = baseButton(label);
-        b.setBackgroundTintList(flatTint(Color.TRANSPARENT));
-        b.setTextColor(primary);
-        b.setInsetTop(0);
-        b.setInsetBottom(0);
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaTextButtonStyle);
     }
 
     private MaterialButton compactButton(String label) {
-        MaterialButton b = new MaterialButton(this);
-        b.setAllCaps(false);
-        b.setText(tr(label));
-        b.setTextSize(13);
-        b.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        b.setMinHeight(dp(44));
-        b.setMinWidth(dp(72));
-        b.setCornerRadius(dp(20));
-        b.setInsetTop(0);
-        b.setInsetBottom(0);
-        b.setBackgroundTintList(flatTint(primaryContainer));
-        b.setTextColor(onPrimaryContainer);
-        b.setRippleColor(primaryStateLayer());
-        b.setStateListAnimator(null);
-        b.setElevation(0f);
-        applyPressDepth(b, 0f, 0f);
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaTonalButtonStyle);
     }
 
     private MaterialButton baseButton(String label) {
-        MaterialButton b = new MaterialButton(this);
-        b.setAllCaps(false);
-        b.setText(tr(label));
-        b.setTextSize(15);
-        b.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        b.setMinHeight(dp(48));
-        b.setCornerRadius(dp(24));
-        b.setInsetTop(0);
-        b.setInsetBottom(0);
-        b.setRippleColor(primaryStateLayer());
-        b.setStateListAnimator(null);
-        b.setElevation(0f);
-        applyPressDepth(b, 0f, 0f);
-        return b;
+        return MaterialPresentation.button(this, tr(label), R.attr.mtaFilledButtonStyle);
     }
 
     private int subtleOutline() {
@@ -3860,11 +4018,10 @@ private void addStep3(LinearLayout root) {
             int color,
             int style) {
 
-        TextView t = new TextView(this);
+        TextView t = new com.google.android.material.textview.MaterialTextView(this);
         t.setText(tr(value));
-        t.setTextSize(sp);
+        MaterialPresentation.typography(t, sp, style);
         t.setTextColor(color);
-        t.setTypeface(Typeface.create("sans-serif", style));
         if (Build.VERSION.SDK_INT >= 23) {
             t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
             t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
@@ -3872,14 +4029,15 @@ private void addStep3(LinearLayout root) {
         return t;
     }
 
-    private android.graphics.drawable.GradientDrawable roundRect(
+    private com.google.android.material.shape.MaterialShapeDrawable roundRect(
             int color,
             float radiusDp) {
 
-        android.graphics.drawable.GradientDrawable d =
-                new android.graphics.drawable.GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radiusDp));
+        com.google.android.material.shape.MaterialShapeDrawable d =
+                new com.google.android.material.shape.MaterialShapeDrawable(
+                    com.google.android.material.shape.ShapeAppearanceModel.builder()
+                        .setAllCornerSizes(dp(radiusDp)).build());
+        d.setFillColor(ColorStateList.valueOf(color));
         return d;
     }
 
@@ -4347,20 +4505,20 @@ private void syncWatcherPrefs() {
     }
 
     private void loadColors() {
-        ThemeManager.Palette p = ThemeManager.palette(this);
-        primary = p.primary;
-        onPrimary = p.onPrimary;
-        primaryContainer = p.primaryContainer;
-        onPrimaryContainer = p.onPrimaryContainer;
-        surface = p.surface;
-        surfaceContainer = p.surfaceContainer;
-        surfaceContainerHigh = p.surfaceContainerHigh;
-        onSurface = p.onSurface;
-        onSurfaceVariant = p.onSurfaceVariant;
-        outline = p.outline;
-        success = p.success;
-        warning = p.warning;
-        error = p.error;
+        primary = MaterialPresentation.color(this, androidx.appcompat.R.attr.colorPrimary);
+        onPrimary = MaterialPresentation.color(this, com.google.android.material.R.attr.colorOnPrimary);
+        primaryContainer = MaterialPresentation.color(this, com.google.android.material.R.attr.colorPrimaryContainer);
+        onPrimaryContainer = MaterialPresentation.color(this, com.google.android.material.R.attr.colorOnPrimaryContainer);
+        surface = MaterialPresentation.color(this, com.google.android.material.R.attr.colorSurface);
+        surfaceContainer = MaterialPresentation.color(this, com.google.android.material.R.attr.colorSurfaceContainer);
+        surfaceContainerHigh = MaterialPresentation.color(this, com.google.android.material.R.attr.colorSurfaceContainerHigh);
+        onSurface = MaterialPresentation.color(this, com.google.android.material.R.attr.colorOnSurface);
+        onSurfaceVariant = MaterialPresentation.color(this, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        outline = MaterialPresentation.color(this, com.google.android.material.R.attr.colorOutline);
+        ThemeManager.Palette existing = ThemeManager.palette(this);
+        success = com.google.android.material.color.MaterialColors.getColorRoles(this, existing.success).getAccent();
+        warning = com.google.android.material.color.MaterialColors.getColorRoles(this, existing.warning).getAccent();
+        error = MaterialPresentation.color(this, androidx.appcompat.R.attr.colorError);
     }
 
     private int color(int resId) {
@@ -4370,7 +4528,7 @@ private void syncWatcherPrefs() {
     private void configureWindow() {
         Window w = getWindow();
         w.setStatusBarColor(surface);
-        w.setNavigationBarColor(surface);
+        w.setNavigationBarColor(surfaceContainer);
 
         View decor = w.getDecorView();
         int flags = decor.getSystemUiVisibility();

@@ -56,8 +56,16 @@ public class HomeHoldService extends Service {
             "Detect long press KEYCODE_POWER";
     private static final String POWER_MONITOR_TEXT =
             "PowerKey:onLongPress";
+    private static final String VOICE_WAKE_TAG_PREFIX =
+            "OVMS-OVMS_StartSpeechAssist:";
     private static final String VOICE_WAKE_CALLER_TEXT =
             "wakeUpSpeechAssist caller_package: com.oplus.ovoicemanager.wakeup";
+    private static final String VOICE_WAKE_CALLER_TEXT_V17 =
+            "caller_package=com.oplus.ovoicemanager.wakeup";
+    private static final String VOICE_WAKE_STARTED_SESSION_TEXT_V17 =
+            "started session_ID=";
+    private static final String VOICE_WAKE_COST_TIME_TEXT_V17 =
+            "wakeupCostTime=";
     private static final long POWER_MARKER_WINDOW_MS = 500L;
     private static final long VOICE_WAKE_MARKER_WINDOW_MS = 1000L;
     private static final long DEBOUNCE_MS = 2500L;
@@ -638,6 +646,21 @@ public class HomeHoldService extends Service {
         }
     }
 
+    static boolean isVoiceWakeMarkerLine(String line) {
+        if (line == null || line.isEmpty()) {
+            return false;
+        }
+        if (line.contains(VOICE_WAKE_CALLER_TEXT)
+                || line.contains(VOICE_WAKE_CALLER_TEXT_V17)) {
+            return true;
+        }
+        if (!line.startsWith(VOICE_WAKE_TAG_PREFIX)) {
+            return false;
+        }
+        return line.contains(VOICE_WAKE_STARTED_SESSION_TEXT_V17)
+                || line.contains(VOICE_WAKE_COST_TIME_TEXT_V17);
+    }
+
     private void handleTriggerLine(String line) {
         if (line == null || line.isEmpty()) {
             return;
@@ -646,15 +669,26 @@ public class HomeHoldService extends Service {
         synchronized (triggerLock) {
             long now = SystemClock.elapsedRealtime();
 
-            if (line.contains(VOICE_WAKE_CALLER_TEXT)) {
+            if (isVoiceWakeMarkerLine(line)) {
+                boolean firstInWindow = lastVoiceWakeElapsed == 0L
+                        || now - lastVoiceWakeElapsed > VOICE_WAKE_MARKER_WINDOW_MS;
                 lastVoiceWakeElapsed = now;
-                Log.i(TAG, "Voice wake marker captured from OVoiceManager");
+                if (firstInWindow) {
+                    Log.i(TAG, "Voice wake marker captured from OVoiceManager");
+                }
                 return;
             }
 
             if (line.contains(POWER_LONG_PRESS_TEXT)
                     || line.contains(POWER_MONITOR_TEXT)) {
                 lastPowerLongPressElapsed = now;
+                if ((runtimePowerGemini || runtimeSwapCtsAssistant)
+                        && now - lastTriggerElapsed >= DEBOUNCE_MS) {
+                    lastTriggerElapsed = now;
+                    boolean targetAssistant = !runtimeSwapCtsAssistant && runtimePowerGemini;
+                    int delayMs = targetAssistant ? 0 : runtimeDelayMs;
+                    dispatchTrigger("POWER", targetAssistant, delayMs);
+                }
                 return;
             }
 
@@ -701,23 +735,29 @@ public class HomeHoldService extends Service {
                 targetAssistant = fromPower && runtimePowerGemini;
             }
 
-            Log.i(TAG,
-                    "Trigger classified source=" + source
-                            + " target=" + (targetAssistant ? "ASSISTANT" : "CTS")
-                            + " swap=" + runtimeSwapCtsAssistant);
+            int delayMs = targetAssistant ? 0 : runtimeDelayMs;
+            dispatchTrigger(source, targetAssistant, delayMs);
+        }
+    }
 
-            if (activationRunner != null) {
-                if (targetAssistant) {
-                    activationRunner.activateAssistantSession(
-                            runtimeDelayMs,
-                            runtimeVibrate,
-                            runtimeSound);
-                } else {
-                    activationRunner.activateCts(
-                            runtimeDelayMs,
-                            runtimeVibrate,
-                            runtimeSound);
-                }
+    private void dispatchTrigger(String source, boolean targetAssistant, int delayMs) {
+        Log.i(TAG,
+                "Trigger classified source=" + source
+                        + " target=" + (targetAssistant ? "ASSISTANT" : "CTS")
+                        + " swap=" + runtimeSwapCtsAssistant
+                        + " delay=" + delayMs);
+
+        if (activationRunner != null) {
+            if (targetAssistant) {
+                activationRunner.activateAssistantSession(
+                        delayMs,
+                        runtimeVibrate,
+                        runtimeSound);
+            } else {
+                activationRunner.activateCts(
+                        delayMs,
+                        runtimeVibrate,
+                        runtimeSound);
             }
         }
     }

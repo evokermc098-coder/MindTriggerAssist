@@ -1,37 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/m3_primary</item>
-        <item name="colorOnPrimary">@color/m3_on_primary</item>
-        <item name="colorPrimaryContainer">@color/m3_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/m3_on_primary_container</item>
-        <item name="colorSecondary">@color/m3_primary</item>
-        <item name="colorOnSecondary">@color/m3_on_primary</item>
-        <item name="colorSecondaryContainer">@color/m3_primary_container</item>
-        <item name="colorOnSecondaryContainer">@color/m3_on_primary_container</item>
-        <item name="colorTertiary">@color/m3_primary</item>
-        <item name="colorOnTertiary">@color/m3_on_primary</item>
-        <item name="colorTertiaryContainer">@color/m3_primary_container</item>
-        <item name="colorOnTertiaryContainer">@color/m3_on_primary_container</item>
-        <item name="colorSurface">@color/m3_surface</item>
-        <item name="colorSurfaceVariant">@color/m3_surface_container_high</item>
-        <item name="colorSurfaceContainer">@color/m3_surface_container</item>
-        <item name="colorSurfaceContainerHigh">@color/m3_surface_container_high</item>
-        <item name="colorOnSurface">@color/m3_on_surface</item>
-        <item name="colorOnSurfaceVariant">@color/m3_on_surface_variant</item>
-        <item name="colorOutline">@color/m3_outline</item>
-        <item name="colorOnBackground">@color/m3_on_surface</item>
-        <item name="android:colorBackground">@color/m3_surface</item>
-        <item name="android:colorAccent">@color/m3_primary</item>
-        <item name="android:colorControlNormal">@color/m3_on_surface_variant</item>
-        <item name="android:colorControlActivated">@color/m3_primary</item>
-        <item name="android:fontFamily">sans</item>
-        <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowNoTitle">true</item>
+    <!-- Authentic Google Material 3 Expressive theme: tonal surface hierarchy,
+         borderless 24dp filled cards on a tonal surface canvas, pill buttons,
+         and standard M3 typography scale. -->
+    <style name="AppTheme.Base" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="mtaFilledButtonStyle">@style/Widget.Material3Expressive.Button</item>
+        <item name="mtaTonalButtonStyle">@style/Widget.Material3Expressive.Button.TonalButton</item>
+        <item name="mtaOutlinedButtonStyle">@style/Widget.Material3Expressive.Button.OutlinedButton</item>
+        <item name="mtaTextButtonStyle">@style/Widget.Material3Expressive.Button.TextButton</item>
+        <item name="mtaOutlinedCardStyle">@style/Widget.MindTrigger.Card.Section</item>
+        <item name="mtaFilledCardStyle">@style/Widget.MindTrigger.Card.Nested</item>
+        <item name="bottomNavigationStyle">@style/Widget.MindTrigger.BottomNavigationView</item>
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:navigationBarColor">@color/m3_surface</item>
-        <item name="android:statusBarColor">@color/m3_surface</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
+
+    <style name="ShapeAppearance.MindTrigger.Card.Section" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="ShapeAppearance.MindTrigger.Card.Nested" parent="ShapeAppearance.Material3.Corner.Large">
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="Widget.MindTrigger.Card.Section" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLowest</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.MindTrigger.Card.Section</item>
+    </style>
+
+    <style name="Widget.MindTrigger.Card.Nested" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.MindTrigger.Card.Nested</item>
+    </style>
+
+    <style name="Widget.MindTrigger.BottomNavigationView" parent="Widget.Material3Expressive.BottomNavigationView">
+        <item name="backgroundTint">?attr/colorSurfaceContainer</item>
+        <item name="elevation">0dp</item>
+    </style>
+
+    <style name="AppTheme" parent="AppTheme.Base"/>
 
     <style name="LogSessionBridgeTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowIsTranslucent">true</item>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="mtaFilledButtonStyle" format="reference"/>
+    <attr name="mtaTonalButtonStyle" format="reference"/>
+    <attr name="mtaOutlinedButtonStyle" format="reference"/>
+    <attr name="mtaTextButtonStyle" format="reference"/>
+    <attr name="mtaOutlinedCardStyle" format="reference"/>
+    <attr name="mtaFilledCardStyle" format="reference"/>
+    <style name="ThemeOverlay.MindTrigger.TrueBlack" parent="">
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="colorSurface">@android:color/black</item>
+    </style>
+</resources>

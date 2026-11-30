@@ -94,8 +94,8 @@ android {
         minSdk 32
         targetSdk 36
 
-        versionCode 16020000
-        versionName "v16.2.0"
+        versionCode 16030000
+        versionName "v16.3.0"
     }
 
     dependenciesInfo {

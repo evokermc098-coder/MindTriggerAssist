@@ -41,10 +41,6 @@ final class ActivationRunner {
 
     private static final long RETRY_1_MS = 140L;
     private static final long RETRY_2_MS = 320L;
-    // Google Assistant can need a short process-start settle after it was
-    // reclaimed. CTS keeps its existing timing; this applies only to the
-    // generic Assistant session branch.
-    private static final long ASSISTANT_PRIME_SETTLE_MS = 240L;
 
     private final Context context;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -94,13 +90,14 @@ final class ActivationRunner {
         Log.d(TAG, "Activation scheduled target=" + target
                 + " delay=" + delayMs + " ms");
 
-        if (target == Target.ASSISTANT_SESSION) {
-            // Start Google before the user-visible activation delay elapses.
-            // This is the same safe provider-based primer CTS already uses;
-            // it neither opens Google UI nor changes trigger classification.
-            handler.post(this::primeAssistantBeforeActivation);
+        if (delayMs == 0) {
+            handler.post(this::primeAndRun);
+        } else {
+            if (target == Target.ASSISTANT_SESSION) {
+                handler.post(this::primeAssistantBeforeActivation);
+            }
+            handler.postDelayed(this::primeAndRun, delayMs);
         }
-        handler.postDelayed(this::primeAndRun, delayMs);
     }
 
     private void primeAssistantBeforeActivation() {
@@ -123,11 +120,7 @@ final class ActivationRunner {
                 + " acquired=" + prime.acquired
                 + " attempted=" + prime.attempted);
 
-        if (target == Target.ASSISTANT_SESSION) {
-            handler.postDelayed(this::attemptTarget, ASSISTANT_PRIME_SETTLE_MS);
-        } else {
-            attemptTarget();
-        }
+        attemptTarget();
     }
 
     private void attemptTarget() {
