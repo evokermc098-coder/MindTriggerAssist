@@ -1,5 +1,12 @@
 # MindTrigger Assist changelog
 
+## 16.0.3.1_Stable_hotfix — 2026-12-20
+
+- **Hotfix: Breeno & Breeno Touch removal on Android 15/16/17 (no root)**: Added `ShizukuPackageUninstaller` to call `IPackageInstaller.uninstall` directly via `ShizukuBinderWrapper` under Shizuku UID 2000 (same path used by Canta), bypassing the Android 17 `PackageManagerShellCommand.runUninstall` restriction (`Failure [only root can delete system app for a particular user]`).
+- **Breeno Touch coverage**: Updated both `executeSetup()` and the final setup gate (`removeBreenoForFinalSetup()`) in `FirstRunBootstrap` to remove both `com.heytap.speechassist` (Breeno) and `com.coloros.colordirectservice` (Breeno Touch) via Binder first, with `pm uninstall --user 0` retained as fallback.
+- **Verification fix**: Fixed the overly strict `remaining.stderr.isEmpty()` check so harmless warnings from `pm list packages --user 0` no longer trigger false failures, and treat already-removed packages as success.
+- **New release signing key**: Re-signed with a new APK Signature Scheme v3 release key (SHA-256 `C8:0C:3E:68:A6:D9:96:B9:39:15:AF:07:F5:AC:AA:40:49:FB:0D:84:DC:7F:A0:F7:73:CD:77:98:34:21:7B:4B`). Users upgrading from previous builds must **uninstall the previous version first**.
+
 ## v16.3.0 — 2026-11-30
 
 - **ColorOS 17 Voice Wake fix**: Added detection for the rewritten Kotlin `OVoiceManagerService` (`StartSpeechAssist.kt`) log markers (`caller_package=com.oplus.ovoicemanager.wakeup`, `started session_ID=`, `wakeupCostTime=`) while retaining backward compatibility with ColorOS 15/16.

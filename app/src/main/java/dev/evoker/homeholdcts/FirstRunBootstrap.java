@@ -175,6 +175,22 @@ final class FirstRunBootstrap {
                         continue;
                     }
 
+                    if (c.command != null
+                            && c.command.startsWith("pm uninstall --user 0 ")) {
+                        ShellResult r = uninstallPackageUser0(c.packageName);
+                        String detail = "exit=" + r.exitCode;
+                        if (!r.stdout.isEmpty()) detail += " · out=" + oneLine(r.stdout);
+                        if (!r.stderr.isEmpty()) detail += " · err=" + oneLine(r.stderr);
+                        appendReportRow(
+                                report,
+                                r.success() ? "SUCCESS" : "FAILED",
+                                c.label,
+                                c.action,
+                                detail);
+                        if (r.success()) ok++; else fail++;
+                        continue;
+                    }
+
                     ShellResult r = shell(c.command);
                     String detail = "exit=" + r.exitCode;
                     if (!r.stdout.isEmpty()) detail += " · out=" + oneLine(r.stdout);
@@ -344,7 +360,8 @@ final class FirstRunBootstrap {
         });
     }
 
-    // Final setup gate: never start the watcher until user-0 removal is verified.
+    // Final setup gate: never start the watcher until user-0 removal of both
+    // Breeno (SpeechAssist) and Breeno Touch (ColorDirectService) is verified.
     void removeBreenoForFinalSetup(BreenoCallback result) {
         executor.execute(() -> {
             try {
@@ -353,20 +370,80 @@ final class FirstRunBootstrap {
                     result.onResult(false, "Mở Shizuku và cấp quyền cho MindTrigger, rồi bấm thử lại ở bước cuối.");
                     return;
                 }
-                ShellResult removed = shell("pm uninstall --user 0 com.heytap.speechassist");
-                ShellResult remaining = shell("pm list packages --user 0 com.heytap.speechassist");
-                boolean installed = false;
-                for (String line : remaining.stdout.split("\n")) {
-                    if ("package:com.heytap.speechassist".equals(line.trim())) installed = true;
+                String[] targets = {
+                        SetupCommands.SPEECH_ASSIST,
+                        SetupCommands.COLOR_DIRECT
+                };
+                StringBuilder details = new StringBuilder();
+                boolean allOk = true;
+                for (String pkg : targets) {
+                    ShellResult r = uninstallPackageUser0(pkg);
+                    if (details.length() > 0) details.append("\n\n");
+                    details.append(pkg).append(": ");
+                    if (!r.stdout.isEmpty()) details.append(r.stdout);
+                    if (!r.stderr.isEmpty()) {
+                        if (!r.stdout.isEmpty()) details.append('\n');
+                        details.append(r.stderr);
+                    }
+                    if (!r.success()) {
+                        allOk = false;
+                    }
                 }
-                boolean ok = remaining.exitCode == 0 && remaining.stderr.isEmpty() && !installed
-                        && !remaining.stdout.contains("Error");
-                result.onResult(ok, removed.stdout + "\n" + removed.stderr
-                        + "\n" + remaining.stdout + "\n" + remaining.stderr);
+                result.onResult(allOk, details.toString().trim());
             } catch (Throwable failure) {
                 result.onResult(false, String.valueOf(failure.getMessage()));
             }
         });
+    }
+
+    private ShellResult uninstallPackageUser0(String pkg) {
+        try {
+            if (!isPackageInstalledForUser0(pkg)) {
+                return new ShellResult(0, "Already removed for user 0", "");
+            }
+
+            // Primary path (Android 15/16/17 + UID 2000 compatible, same as Canta):
+            // call IPackageInstaller.uninstall directly over ShizukuBinderWrapper.
+            ShizukuPackageUninstaller.Result binderResult =
+                    ShizukuPackageUninstaller.uninstallForUser(context, pkg, 0);
+            if (!isPackageInstalledForUser0(pkg)) {
+                return new ShellResult(
+                        0,
+                        "Removed via " + binderResult.method
+                                + (binderResult.detail.isEmpty() ? "" : ": " + binderResult.detail),
+                        "");
+            }
+
+            // Fallback path for older devices or root Shizuku environments.
+            ShellResult shellResult = shell("pm uninstall --user 0 " + pkg);
+            if (!isPackageInstalledForUser0(pkg)) {
+                return new ShellResult(
+                        0,
+                        shellResult.stdout.isEmpty() ? "Removed via pm uninstall" : shellResult.stdout,
+                        "");
+            }
+
+            String combinedErr = "binder: " + binderResult.detail
+                    + (shellResult.stdout.isEmpty() ? "" : "\nshell: " + shellResult.stdout)
+                    + (shellResult.stderr.isEmpty() ? "" : "\nshell err: " + shellResult.stderr);
+            return new ShellResult(1, "", combinedErr.trim());
+        } catch (Throwable t) {
+            return new ShellResult(1, "", t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+    }
+
+    private boolean isPackageInstalledForUser0(String pkg) throws Exception {
+        ShellResult remaining = shell("pm list packages --user 0 " + pkg);
+        if (remaining.exitCode != 0 || remaining.stdout.contains("Error")) {
+            throw new IllegalStateException("Cannot verify package state for " + pkg
+                    + " (exit=" + remaining.exitCode + "): "
+                    + remaining.stdout + " " + remaining.stderr);
+        }
+        String target = "package:" + pkg;
+        for (String line : remaining.stdout.split("\n")) {
+            if (target.equals(line.trim())) return true;
+        }
+        return false;
     }
 
     private ShellResult shell(String command) throws Exception {
