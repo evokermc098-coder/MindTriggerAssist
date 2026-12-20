@@ -72,4 +72,4 @@ Use Android SDK `apksigner`:
 apksigner verify --verbose --print-certs app-release.apk
 ```
 
-The verification output should report v1, v2 and v3 as verified.
+The verification output should report v3 as verified (and v1, v2, v4 as false).

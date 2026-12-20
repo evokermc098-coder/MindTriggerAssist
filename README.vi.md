@@ -1,4 +1,4 @@
-# MindTrigger Assist v16.3
+# MindTrigger Assist `16.0.3.1_Stable_hotfix`
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
 
@@ -6,14 +6,14 @@ Biến thao tác nhấn giữ hoặc câu lệnh **"Xiaobu Xiaobu"** trên Color
 
 ## Cần chuẩn bị
 
-- MindTrigger Assist v16.3;
+- MindTrigger Assist `16.0.3.1_Stable_hotfix` (nếu đang cài `v16.3.0` hoặc cũ hơn, **cần gỡ bản cũ trước khi cài** vì đã đổi chữ ký phát hành);
 - ứng dụng Shizuku đã cài và đang chạy;
 - Google hoặc Gemini đã cài để gọi Assistant;
 - đã bật **Tắt giám sát quyền** trong Tùy chọn nhà phát triển.
 
 Không cần root. Shizuku chỉ cần ở lúc thiết lập; sau đó MindTrigger chạy độc lập.
 
-## Cài đặt (3 bước gọn)
+## Cài đặt
 
 1. Bật **Tắt giám sát quyền** trong Tùy chọn nhà phát triển và khởi động **Shizuku**.
 2. Mở **MindTrigger Assist**, đồng ý điều khoản, chọn có thiết lập **Đánh thức bằng giọng nói** hay không rồi bấm **Cấp quyền bằng Shizuku** (tự động cấp `READ_LOGS`, Hiển thị trên ứng dụng khác, Thông báo, trợ lý mặc định và tối ưu chạy nền).
@@ -21,7 +21,7 @@ Không cần root. Shizuku chỉ cần ở lúc thiết lập; sau đó MindTrig
    - bật **Nhấn giữ thanh hướng dẫn cử chỉ để đánh thức Breeno**;
    - khóa MindTrigger Assist trong **Gần đây (Recent tasks)**;
    - bật **Tự động khởi chạy** cho Google/Gemini.
-4. Bấm **Gỡ Breeno và bắt đầu**, rồi chọn **Cho phép** khi Android hỏi quyền đọc nhật ký.
+4. Bấm **Gỡ Breeno và bắt đầu** (tự gỡ cả `com.heytap.speechassist` và `com.coloros.colordirectservice` qua Shizuku Binder API cho Android 15/16/17, không cần root; giữ `pm uninstall --user 0` làm fallback), rồi chọn **Cho phép** khi Android hỏi quyền đọc nhật ký.
 5. Kiểm tra:
    - nhấn giữ thanh điều hướng → Circle to Search;
    - nhấn giữ nút nguồn → Gemini / Google Assistant (0ms);

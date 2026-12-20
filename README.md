@@ -1,4 +1,4 @@
-# MindTrigger Assist v16.3
+# MindTrigger Assist `16.0.3.1_Stable_hotfix`
 
 [English](README.md) · [Tiếng Việt](README.vi.md)
 
@@ -7,14 +7,14 @@ Designed for OPPO / OnePlus devices running ColorOS 16 & ColorOS 17 China.
 
 ## Requirements
 
-- MindTrigger Assist v16.3;
+- MindTrigger Assist `16.0.3.1_Stable_hotfix` (if upgrading from `v16.3.0` or earlier, **uninstall the previous app first** because the release signing key changed);
 - Shizuku installed and running;
 - Google or Gemini installed for Assistant;
 - Wireless debugging or a computer to start Shizuku.
 
 Root is not required. Shizuku is needed only during setup; MindTrigger runs independently afterwards.
 
-## Setup (3 Steps)
+## Setup
 
 1. Turn on **Disable permission monitoring** in Developer options (required on ColorOS before running setup).
 2. Start **Shizuku** through Wireless debugging or a computer.
@@ -60,8 +60,11 @@ A foreground notification alone does not prove that the reader is working either
 
 ## Before running setup
 
-The first Shizuku setup uninstalls `com.coloros.colordirectservice` and (at the final gate)
-`com.heytap.speechassist` for user 0 so MindTrigger can intercept triggers cleanly.
+The first Shizuku setup and the final setup gate verify and uninstall both
+`com.coloros.colordirectservice` (Breeno Touch) and `com.heytap.speechassist` (Breeno)
+for user 0 so MindTrigger can intercept triggers cleanly. Removal uses
+`IPackageInstaller.uninstall` directly via `ShizukuBinderWrapper` (UID 2000 compatible on
+Android 15, 16, and 17), with `pm uninstall --user 0` kept as a fallback.
 This does not delete their original APKs from the system partition, and Breeno can be restored temporarily at any time to re-configure voice wake.
 
 MindTrigger does not use Device Admin, an Accessibility service, child-process logcat,
